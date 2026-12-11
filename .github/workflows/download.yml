@@ -25,7 +25,7 @@ on:
       save_folder:
         description: "Folder on your PC to save into"
         required: false
-        default: "D:\\Claude Apps\\Downloader Web IG\\downloads"
+        default: "D:\\AAAA\\Downloader Web IG\\downloads"
         type: string
       upload_zip:
         description: "Also upload a ZIP to GitHub (public repo: anyone can download it)"
