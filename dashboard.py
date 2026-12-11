@@ -131,6 +131,9 @@ def _profile_from_log(run_id: int) -> dict:
         return {}
     text = _gh(f"/repos/{_repo()}/actions/jobs/{jobs[0]['id']}/logs", raw=True)
     info = {}
+    js, je = _iso(jobs[0].get("started_at")), _iso(jobs[0].get("completed_at"))
+    if js and je:
+        info["seconds"] = int((je - js).total_seconds())
     m = re.search(r"Looking up @([A-Za-z0-9._]+)", text)
     if m:
         info["profile"] = m.group(1)
@@ -161,14 +164,23 @@ def _runs_info():
             meta.setdefault("result", "")
             rmap[rid] = meta
             changed = True
-        start, end = _iso(r.get("run_started_at")), _iso(r.get("updated_at"))
-        if r["status"] != "completed":
-            end = datetime.now(timezone.utc)
+        # Time the job actually ran (a queued run's own clock starts when it was queued).
+        seconds = meta.get("seconds")
+        if r["status"] == "in_progress":
+            try:
+                job = _gh(f"/repos/{_repo()}/actions/runs/{r['id']}/jobs").get("jobs", [{}])[0]
+                js = _iso(job.get("started_at"))
+                seconds = int((datetime.now(timezone.utc) - js).total_seconds()) if js else None
+            except Exception:
+                seconds = None
+        elif r["status"] == "completed" and seconds is None:
+            s, e = _iso(r.get("run_started_at")), _iso(r.get("updated_at"))
+            seconds = int((e - s).total_seconds()) if s and e else None
         runs.append({
             "id": r["id"], "status": r["status"], "conclusion": r.get("conclusion") or "",
             "profile": meta.get("profile", ""), "result": meta.get("result", ""),
             "created": r["created_at"], "started": r.get("run_started_at"),
-            "seconds": int((end - start).total_seconds()) if start and end and r["status"] != "queued" else None,
+            "seconds": seconds,
             "url": r["html_url"],
         })
     if changed:
