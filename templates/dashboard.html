@@ -207,6 +207,17 @@ function render(d) {
     if (lv.posts_total && rows != null) $('liveBar').style.width = Math.min(100, rows / lv.posts_total * 100) + '%';
     $('liveLog').hidden = false; $('liveLog').textContent = lv.log.join('\n'); $('liveLog').scrollTop = 1e9;
     $('openLive').disabled = !prof; $('openLive').dataset.name = liveProfile;
+  } else if (cur && cur.profile && (d.profiles || []).some(p => p.name === cur.profile)) {
+    // Job running but its live log page isn't on disk right now: show folder stats instead.
+    const prof = d.profiles.find(p => p.name === cur.profile);
+    $('liveBadge').className = 'badge b-info'; $('liveBadge').textContent = 'downloading';
+    $('tNow').textContent = '@' + cur.profile;
+    $('tNowSub').textContent = `${prof.videos.toLocaleString()} videos on disk · running ${dur(cur.seconds)}`;
+    $('liveInfo').innerHTML = `<b>@${esc(cur.profile)}</b> — <b>${prof.videos.toLocaleString()}</b> videos on disk (${gb(prof.mb)})` +
+      (prof.from ? ` · reached posts from <b>${prof.from}</b>` : '') + ` · running ${dur(cur.seconds)} · last file saved ${ago(prof.newest)}` +
+      `<br><span class="muted">Live log lines appear here while the runner is writing them; full log on GitHub.</span>`;
+    $('liveBarWrap').hidden = true; $('liveLog').hidden = true;
+    $('openLive').disabled = false; $('openLive').dataset.name = cur.profile;
   } else {
     $('liveBadge').className = 'badge b-mute'; $('liveBadge').textContent = cur ? 'starting' : 'idle';
     $('tNow').textContent = cur ? '@' + (cur.profile || '…') : 'Idle';
