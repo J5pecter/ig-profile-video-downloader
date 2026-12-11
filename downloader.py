@@ -8,12 +8,14 @@ and writes all captions / descriptions to an Excel workbook.
 from __future__ import annotations
 
 import re
+import secrets
 import threading
 import time
 import traceback
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 import instaloader
 from openpyxl import Workbook
@@ -114,22 +116,45 @@ def _make_loader(job: Job) -> instaloader.Instaloader:
         max_connection_attempts=3,
         request_timeout=60,
     )
-    if job.session_id:
-        # The user's own browser session cookie: lets Instagram treat requests
-        # as logged in (fewer blocks, private profiles you follow).
-        L.context._session.cookies.set(
-            "sessionid", job.session_id.strip(), domain=".instagram.com"
-        )
-        try:
-            who = L.test_login()
-        except Exception:
-            who = None
-        if who:
-            L.context.username = who
-            job.add_log(f"Using your Instagram session (logged in as @{who}).")
-        else:
-            job.add_log("Session cookie was not accepted - continuing without login.")
+    if job.session_id and not _load_browser_session(L, job):
+        job.session_id = ""
+        return _make_loader(job)  # fresh, anonymous loader
     return L
+
+
+def _load_browser_session(L: instaloader.Instaloader, job: Job) -> bool:
+    """Log in with the user's own browser `sessionid` cookie.
+
+    Instaloader needs sessionid + ds_user_id + csrftoken. The user id is the
+    part of the sessionid before the first ':' (URL-encoded as %3A), and the
+    csrftoken just has to match between cookie and header, so we make one up.
+    """
+    raw = job.session_id.strip().strip('"').strip("'")
+    if raw.lower().startswith("sessionid="):
+        raw = raw.split("=", 1)[1]
+    raw = raw.split(";", 1)[0].strip()
+    m = re.match(r"(\d+)", unquote(raw))
+    if not m:
+        job.add_log("The sessionid value doesn't look right (it should start with digits). "
+                    "Continuing without login.")
+        return False
+    L.load_session("session-user", {
+        "sessionid": raw,
+        "ds_user_id": m.group(1),
+        "csrftoken": secrets.token_hex(16),
+    })
+    try:
+        who = L.test_login()
+    except Exception as e:  # pragma: no cover - network dependent
+        who = None
+        job.add_log(f"Login check error: {e}")
+    if who:
+        L.context.username = who
+        job.add_log(f"Using your Instagram session (logged in as @{who}).")
+        return True
+    job.add_log("Instagram did not accept the sessionid cookie (expired, copied incompletely, "
+                "or blocked from this server). Continuing without login.")
+    return False
 
 
 def _post_kind(post: instaloader.Post) -> str:
@@ -320,7 +345,11 @@ def run_job(job: Job) -> None:
         job.add_log(f"Profile @{job.username} does not exist.")
     except instaloader.exceptions.LoginRequiredException:
         job.status = "error"
-        job.add_log("Instagram requires login for this. Add your sessionid cookie and try again.")
+        if job.session_id:
+            job.add_log("Instagram still asked for a login: the sessionid cookie is expired, "
+                        "was copied incompletely, or is blocked from this server. Copy a fresh one.")
+        else:
+            job.add_log("Instagram requires login for this. Add your sessionid cookie and try again.")
     except (instaloader.exceptions.ConnectionException,
             instaloader.exceptions.QueryReturnedBadRequestException) as e:
         job.status = "error"
