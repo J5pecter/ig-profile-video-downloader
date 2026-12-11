@@ -7,6 +7,7 @@ and writes all captions / descriptions to an Excel workbook.
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import threading
@@ -23,7 +24,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 BASE_DIR = Path(__file__).resolve().parent
-DOWNLOAD_ROOT = BASE_DIR / "downloads"
+DOWNLOAD_ROOT = Path(os.environ.get("IG_DOWNLOAD_DIR") or BASE_DIR / "downloads")
 
 # Where each kind of video goes inside downloads/<username>/
 FOLDERS = {

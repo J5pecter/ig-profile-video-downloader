@@ -17,20 +17,23 @@ Re-running skips videos that are already downloaded, so you can resume an interr
 
 ---
 
-## Option A: on GitHub (no install)
+## Option A: start it from GitHub, download on your own PC
 
-1. Open the repo's **Actions** tab, then **Download Instagram profile videos**, then **Run workflow**.
-2. Paste the profile link, optionally set a post limit, and press **Run workflow**.
-3. When the run finishes, open it and download the ZIP under **Artifacts**. It holds the folders and the Excel file and is kept for 7 days.
+Instagram blocks cloud servers (GitHub, Cloudflare, Supabase, AWS...), and it even logs out sessions used from them. So the workflow runs on a **self-hosted GitHub runner on your own PC**, which downloads over your home internet connection.
 
-Public repos run Actions for free with no minute limit. Private repos get 2,000 free minutes a month.
+**One-time setup:** download the [GitHub Actions runner](https://github.com/actions/runner/releases) for your OS. Then register it in **Settings**, then **Actions**, then **Runners**, then **New self-hosted runner**, and give it the label `ig-downloader`.
 
-**Instagram often blocks GitHub's servers.** If a run says "blocked / rate-limited / login required", add your own session cookie as a repo secret:
+**Each time:**
+1. Start the runner on your PC (`run.cmd` in the runner folder) and leave the window open.
+2. Open the repo's **Actions** tab, then **Download Instagram profile videos**, then **Run workflow**.
+3. Paste the profile link. Optionally set a post limit and the folder on your PC to save into, then press **Run workflow**.
+4. The videos and Excel file are saved on your PC in that folder. **Upload ZIP** is off by default, because ZIP uploads on a public repo can be downloaded by anyone.
 
-- Log in to instagram.com in your browser, press F12, go to **Application**, then **Cookies**, then `https://www.instagram.com`, and copy the `sessionid` value.
-- In the repo, go to **Settings**, then **Secrets and variables**, then **Actions**, then **New repository secret**. Name it `IG_SESSIONID` and paste the value.
+Self-hosted runs use no GitHub Actions minutes, so this is free.
 
-Treat that cookie like a password: anyone who has it can use your Instagram account. Keep it only as a secret, and never commit it.
+**Public repo safety:** in **Settings**, then **Actions**, then **General**, set **Approval for running fork pull request workflows** to "Require approval for all external contributors". Never approve a pull request from someone you don't trust, because its code would run on your PC.
+
+An `IG_SESSIONID` secret is optional and usually not needed from a home connection.
 
 ## Option B: website on your own PC
 

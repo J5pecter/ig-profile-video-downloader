@@ -1,8 +1,14 @@
 ﻿name: Download Instagram profile videos
 
-# Open the "Actions" tab -> "Download Instagram profile videos" -> "Run workflow",
-# paste the profile link and press Run. When it finishes, download the ZIP from
-# the run's "Artifacts" section.
+# Runs on YOUR PC (self-hosted runner labelled "ig-downloader"), because
+# Instagram blocks cloud/data-centre servers such as GitHub's own runners.
+#
+# 1. On your PC, start the runner (double-click start-runner.bat).
+# 2. Actions tab -> "Download Instagram profile videos" -> "Run workflow",
+#    paste the profile link and press Run.
+# 3. Videos + Excel are saved on your PC in the folder set by save_folder
+#    (default: the project's downloads folder), sorted into Reels / Feed Videos /
+#    Carousel Videos / IGTV.
 
 on:
   workflow_dispatch:
@@ -16,43 +22,64 @@ on:
         required: false
         default: "0"
         type: string
+      save_folder:
+        description: "Folder on your PC to save into"
+        required: false
+        default: "D:\\Claude Apps\\Downloader Web IG\\downloads"
+        type: string
+      upload_zip:
+        description: "Also upload a ZIP to GitHub (public repo: anyone can download it)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   download:
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
+    runs-on: [self-hosted, windows, ig-downloader]
+    timeout-minutes: 720
+    defaults:
+      run:
+        shell: powershell
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-          cache: pip
-
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          if (-not (Test-Path "$env:RUNNER_TEMP\..\ig-venv")) { python -m venv "$env:RUNNER_TEMP\..\ig-venv" }
+          & "$env:RUNNER_TEMP\..\ig-venv\Scripts\python.exe" -m pip install -q -r requirements.txt
 
       - name: Download videos and captions
-        id: dl
         env:
-          # Optional: add a repository secret named IG_SESSIONID
-          # (Settings -> Secrets and variables -> Actions) to avoid blocks.
           IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
           PROFILE_URL: ${{ inputs.profile_url }}
           MAX_POSTS: ${{ inputs.max_posts }}
+          IG_DOWNLOAD_DIR: ${{ inputs.save_folder }}
+          PYTHONIOENCODING: utf-8
         run: |
-          python cli.py "$PROFILE_URL" --max-posts "${MAX_POSTS:-0}"
-          name=$(ls downloads | head -n 1)
-          echo "name=${name:-instagram}" >> "$GITHUB_OUTPUT"
+          & "$env:RUNNER_TEMP\..\ig-venv\Scripts\python.exe" cli.py "$env:PROFILE_URL" --max-posts "$env:MAX_POSTS"
+          $code = $LASTEXITCODE
+          Write-Host "Saved to: $env:IG_DOWNLOAD_DIR"
+          exit $code
 
-      - name: Upload ZIP (videos in folders + Excel)
-        if: always()
+      - name: Copy results for ZIP upload
+        if: ${{ always() && inputs.upload_zip }}
+        env:
+          IG_DOWNLOAD_DIR: ${{ inputs.save_folder }}
+          PROFILE_URL: ${{ inputs.profile_url }}
+        run: |
+          $user = ([regex]::Match($env:PROFILE_URL, 'instagram\.com/([^/?#]+)')).Groups[1].Value
+          if (-not $user) { $user = $env:PROFILE_URL.Trim().TrimStart('@') }
+          New-Item -ItemType Directory -Force zip-out | Out-Null
+          Copy-Item -Recurse -Force (Join-Path $env:IG_DOWNLOAD_DIR $user) zip-out\
+
+      - name: Upload ZIP
+        if: ${{ always() && inputs.upload_zip }}
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.dl.outputs.name || 'instagram' }}-videos-and-captions
-          path: downloads/
+          name: instagram-videos-and-captions
+          path: zip-out/
           if-no-files-found: warn
           retention-days: 7
