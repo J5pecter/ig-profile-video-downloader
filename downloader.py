@@ -130,13 +130,21 @@ def _load_browser_session(L: instaloader.Instaloader, job: Job) -> bool:
     csrftoken just has to match between cookie and header, so we make one up.
     """
     raw = job.session_id.strip().strip('"').strip("'")
-    if raw.lower().startswith("sessionid="):
-        raw = raw.split("=", 1)[1]
-    raw = raw.split(";", 1)[0].strip()
+    # Accept a whole "Cookie:" header / cookie string, not just the bare value.
+    found = re.search(r"(?:^|[;\s])sessionid=([^;\s]+)", raw, re.I)
+    if found:
+        raw = found.group(1)
+    raw = raw.split(";", 1)[0].strip().strip('"')
     m = re.match(r"(\d+)", unquote(raw))
     if not m:
-        job.add_log("The sessionid value doesn't look right (it should start with digits). "
-                    "Continuing without login.")
+        # Describe the value's shape only - never print the value itself.
+        job.add_log(
+            "The sessionid value doesn't look right: a real one starts with digits "
+            f"(your user ID) followed by %3A. Got {len(raw)} chars, "
+            f"starts with a {'letter' if raw[:1].isalpha() else 'symbol' if raw else 'nothing'}, "
+            f"{'contains' if '%3A' in raw or ':' in raw else 'no'} %3A separator. "
+            "Continuing without login."
+        )
         return False
     L.load_session("session-user", {
         "sessionid": raw,
