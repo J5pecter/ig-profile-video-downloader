@@ -1,0 +1,58 @@
+name: Download Instagram profile videos
+
+# Open the "Actions" tab -> "Download Instagram profile videos" -> "Run workflow",
+# paste the profile link and press Run. When it finishes, download the ZIP from
+# the run's "Artifacts" section.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile_url:
+        description: "Instagram profile link (e.g. https://www.instagram.com/username/)"
+        required: true
+        type: string
+      max_posts:
+        description: "Only scan the newest N posts (0 = all)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download videos and captions
+        id: dl
+        env:
+          # Optional: add a repository secret named IG_SESSIONID
+          # (Settings -> Secrets and variables -> Actions) to avoid blocks.
+          IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
+          PROFILE_URL: ${{ inputs.profile_url }}
+          MAX_POSTS: ${{ inputs.max_posts }}
+        run: |
+          python cli.py "$PROFILE_URL" --max-posts "${MAX_POSTS:-0}"
+          name=$(ls downloads | head -n 1)
+          echo "name=${name:-instagram}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ZIP (videos in folders + Excel)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dl.outputs.name || 'instagram' }}-videos-and-captions
+          path: downloads/
+          if-no-files-found: warn
+          retention-days: 7

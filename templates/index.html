@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IG Profile Video Downloader</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#c13584; --ok:#059669; --err:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b22; --ink:#e5e7eb; --muted:#9ca3af; --line:#2a2f3a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:40px auto; padding:0 16px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-weight:600; margin:0 0 6px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; }
+  input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .row { display:flex; gap:12px; margin-top:14px; }
+  .row > div { flex:1; }
+  details { margin-top:14px; color:var(--muted); }
+  details summary { cursor:pointer; }
+  details p { font-size:13px; }
+  button { padding:10px 18px; border:0; border-radius:8px; font:inherit; font-weight:600; cursor:pointer; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { background:transparent; border:1px solid var(--line); color:inherit; }
+  button:disabled { opacity:.5; cursor:default; }
+  .actions { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .4s; }
+  #status { font-weight:600; }
+  .done { color:var(--ok); } .error { color:var(--err); }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; max-height:260px; overflow:auto; font-size:12px; white-space:pre-wrap; margin:0; }
+  .err-msg { color:var(--err); margin-top:10px; min-height:1em; }
+  footer { color:var(--muted); font-size:12px; text-align:center; margin-top:24px; }
+  @media (max-width:560px) { .stats { grid-template-columns:repeat(2,1fr); } .row { flex-direction:column; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Instagram Profile Video Downloader</h1>
+  <p class="sub">Paste a profile link. Every video is saved into folders (Reels / Feed Videos / Carousel Videos / IGTV) and all captions go into an Excel file.</p>
+
+  <form class="card" id="form">
+    <label for="url">Instagram profile link</label>
+    <input id="url" placeholder="https://www.instagram.com/username/" autocomplete="off" required>
+    <div class="row">
+      <div>
+        <label for="max">Limit to newest N posts</label>
+        <input id="max" type="number" min="0" placeholder="0 = all posts">
+      </div>
+    </div>
+    <details>
+      <summary>Optional: use your own Instagram session (fewer blocks)</summary>
+      <p>Instagram often blocks anonymous downloads. If that happens, open instagram.com in your browser while logged in, press F12 → Application → Cookies → instagram.com, copy the value of <code>sessionid</code> and paste it here. It's only kept in memory on this computer.</p>
+      <input id="sid" type="password" placeholder="sessionid cookie value" autocomplete="off">
+    </details>
+    <div class="actions">
+      <button class="primary" id="go" type="submit">Download videos + captions</button>
+    </div>
+    <div class="err-msg" id="err"></div>
+  </form>
+
+  <section class="card" id="progress" hidden>
+    <div id="status">Starting…</div>
+    <div class="stats">
+      <div class="stat"><b id="s-scanned">0</b><span>posts scanned</span></div>
+      <div class="stat"><b id="s-found">0</b><span>video posts</span></div>
+      <div class="stat"><b id="s-new">0</b><span>files downloaded</span></div>
+      <div class="stat"><b id="s-skip">0</b><span>already saved</span></div>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="actions">
+      <button class="ghost" id="cancel" type="button">Stop</button>
+      <button class="ghost" id="open" type="button" disabled>Open folder</button>
+      <button class="ghost" id="xls" type="button" disabled>Download Excel</button>
+    </div>
+    <p style="color:var(--muted);font-size:13px">Saved in: <span id="folder">—</span></p>
+    <pre id="log"></pre>
+  </section>
+
+  <footer>Download only content you own or have permission to use. Respect Instagram's Terms and creators' copyright.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let jobId = null, timer = null;
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('err').textContent = '';
+  $('go').disabled = true;
+  try {
+    const r = await fetch('/api/start', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('url').value, max_posts: $('max').value, session_id: $('sid').value })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not start');
+    jobId = d.id;
+    $('progress').hidden = false;
+    render(d);
+    timer = setInterval(poll, 1500);
+  } catch (ex) {
+    $('err').textContent = ex.message;
+    $('go').disabled = false;
+  }
+});
+
+async function poll() {
+  if (!jobId) return;
+  const r = await fetch('/api/status/' + jobId);
+  if (r.ok) render(await r.json());
+}
+
+function render(d) {
+  const finished = ['done', 'error', 'cancelled'].includes(d.status);
+  const st = $('status');
+  st.className = d.status === 'done' ? 'done' : d.status === 'error' ? 'error' : '';
+  st.textContent = `@${d.username} — ${d.status.toUpperCase()}: ${d.message}`;
+  $('s-scanned').textContent = d.scanned + (d.total_posts ? ' / ' + d.total_posts : '');
+  $('s-found').textContent = d.videos_found;
+  $('s-new').textContent = d.videos_downloaded;
+  $('s-skip').textContent = d.videos_skipped;
+  $('bar').style.width = finished ? '100%' : (d.total_posts ? Math.min(100, d.scanned / d.total_posts * 100) : 5) + '%';
+  $('folder').textContent = d.folder || '—';
+  $('log').textContent = d.log.join('\n');
+  $('log').scrollTop = $('log').scrollHeight;
+  $('open').disabled = !d.folder;
+  $('xls').disabled = !d.excel_ready;
+  $('cancel').disabled = finished;
+  if (finished) { clearInterval(timer); $('go').disabled = false; }
+}
+
+$('cancel').onclick = () => jobId && fetch('/api/cancel/' + jobId, {method: 'POST'});
+$('open').onclick = () => jobId && fetch('/api/open/' + jobId, {method: 'POST'});
+$('xls').onclick = () => jobId && (location.href = '/api/excel/' + jobId);
+</script>
+</body>
+</html>
