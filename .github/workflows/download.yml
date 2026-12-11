@@ -1,4 +1,5 @@
 ﻿name: Download Instagram profile videos
+run-name: "IG ${{ inputs.profile_url }}"
 
 # Runs on YOUR PC (self-hosted runner labelled "ig-downloader"), because
 # Instagram blocks cloud/data-centre servers such as GitHub's own runners.

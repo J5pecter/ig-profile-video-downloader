@@ -43,7 +43,7 @@
 <body>
 <main>
   <h1>Instagram Profile Video Downloader</h1>
-  <p class="sub">Paste a profile link. Every video is saved into folders (Reels / Feed Videos / Carousel Videos / IGTV) and all captions go into an Excel file.</p>
+  <p class="sub"><a href="/dashboard" style="color:var(--accent);font-weight:600">Open the dashboard &rarr;</a><br>Paste a profile link. Every video is saved into folders (Reels / Feed Videos / Carousel Videos / IGTV) and all captions go into an Excel file.</p>
 
   <form class="card" id="form">
     <label for="url">Instagram profile link</label>
@@ -95,7 +95,7 @@ $('form').addEventListener('submit', async e => {
   $('go').disabled = true;
   try {
     const r = await fetch('/api/start', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Dashboard': '1'},
       body: JSON.stringify({ url: $('url').value, max_posts: $('max').value, session_id: $('sid').value })
     });
     const d = await r.json();
@@ -135,8 +135,8 @@ function render(d) {
   if (finished) { clearInterval(timer); $('go').disabled = false; }
 }
 
-$('cancel').onclick = () => jobId && fetch('/api/cancel/' + jobId, {method: 'POST'});
-$('open').onclick = () => jobId && fetch('/api/open/' + jobId, {method: 'POST'});
+$('cancel').onclick = () => jobId && fetch('/api/cancel/' + jobId, {method: 'POST', headers: {'X-Dashboard': '1'}});
+$('open').onclick = () => jobId && fetch('/api/open/' + jobId, {method: 'POST', headers: {'X-Dashboard': '1'}});
 $('xls').onclick = () => jobId && (location.href = '/api/excel/' + jobId);
 </script>
 </body>

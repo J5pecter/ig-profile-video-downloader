@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IG Downloader · Dashboard</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --soft:#f3f4f6;
+    --accent:#c13584; --ok:#059669; --okbg:#ecfdf5; --warn:#b45309; --warnbg:#fffbeb; --err:#dc2626; --errbg:#fef2f2;
+    --info:#2563eb; --infobg:#eff6ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1014; --card:#171a21; --ink:#e5e7eb; --muted:#9ca3af; --line:#272b35; --soft:#1e222b;
+      --okbg:#0b2a20; --warnbg:#2b2110; --errbg:#2d1414; --infobg:#0f1d33; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  header .grow { flex:1; }
+  header a { color:var(--muted); text-decoration:none; font-size:13px; }
+  header a:hover { color:var(--ink); }
+  .pulse { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:6px; vertical-align:middle; }
+  .pulse.stale { background:var(--err); }
+  main { max-width:1280px; margin:0 auto; padding:20px 24px 40px; display:grid; gap:16px; }
+  .tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  .tile, .card { background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  .tile { padding:14px 16px; min-height:104px; }
+  .tile .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .tile .value { font-size:24px; font-weight:650; margin:4px 0 2px; font-variant-numeric:tabular-nums; }
+  .tile .sub { color:var(--muted); font-size:12.5px; }
+  .card { padding:16px 18px; }
+  .card h2 { font-size:14px; margin:0 0 12px; display:flex; align-items:center; gap:10px; }
+  .card h2 .right { margin-left:auto; display:flex; gap:8px; }
+  .row2 { display:grid; grid-template-columns:3fr 2fr; gap:16px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td.num, th.num { text-align:right; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .b-ok { background:var(--okbg); color:var(--ok); } .b-warn { background:var(--warnbg); color:var(--warn); }
+  .b-err { background:var(--errbg); color:var(--err); } .b-info { background:var(--infobg); color:var(--info); }
+  .b-mute { background:var(--soft); color:var(--muted); }
+  button { font:inherit; font-size:12.5px; padding:5px 11px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.danger { color:var(--err); }
+  button:disabled { opacity:.45; cursor:default; }
+  pre { margin:0; background:var(--soft); border-radius:8px; padding:10px 12px; font-size:12px; max-height:290px; overflow:auto; white-space:pre-wrap; }
+  .bar { height:8px; background:var(--soft); border-radius:4px; overflow:hidden; margin:8px 0 4px; }
+  .bar i { display:block; height:100%; background:var(--accent); transition:width .5s; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13px; }
+  .kv dt { color:var(--muted); } .kv dd { margin:0; }
+  textarea, input { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; }
+  textarea { min-height:110px; resize:vertical; }
+  .form-row { display:flex; gap:10px; align-items:end; margin-top:10px; }
+  .form-row > div { flex:1; }
+  .note { font-size:12.5px; padding:8px 10px; border-radius:8px; margin-top:10px; }
+  .chips span { display:inline-block; font-size:11.5px; color:var(--muted); background:var(--soft); border-radius:6px; padding:0 6px; margin:1px 3px 1px 0; }
+  .empty { color:var(--muted); padding:14px 0; text-align:center; }
+  a.link { color:var(--info); text-decoration:none; } a.link:hover { text-decoration:underline; }
+  #toast { position:fixed; bottom:18px; right:18px; background:var(--ink); color:var(--card); padding:10px 14px; border-radius:8px; opacity:0; transition:opacity .3s; pointer-events:none; max-width:380px; }
+  #toast.show { opacity:1; }
+  @media (max-width:1050px) { .tiles { grid-template-columns:repeat(2,1fr); } .row2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Instagram Downloader · Dashboard</h1>
+  <span class="small muted"><span class="pulse" id="pulse"></span><span id="updated">loading…</span></span>
+  <span class="grow"></span>
+  <a href="/" >Download on this PC</a>
+  <a id="repoLink" href="#" target="_blank" rel="noopener">GitHub repo</a>
+  <a id="actionsLink" href="#" target="_blank" rel="noopener">GitHub Actions</a>
+</header>
+
+<main>
+  <section class="tiles">
+    <div class="tile"><div class="label">Runner (your PC)</div><div class="value" id="tRunner">—</div><div class="sub" id="tRunnerSub"></div></div>
+    <div class="tile"><div class="label">Now downloading</div><div class="value" id="tNow">—</div><div class="sub" id="tNowSub"></div></div>
+    <div class="tile"><div class="label">Queue</div><div class="value" id="tQueue">—</div><div class="sub" id="tQueueSub"></div></div>
+    <div class="tile"><div class="label">Saved on disk</div><div class="value" id="tSaved">—</div><div class="sub" id="tSavedSub"></div></div>
+    <div class="tile"><div class="label">PC health</div><div class="value" id="tHealth">—</div><div class="sub" id="tHealthSub"></div></div>
+  </section>
+
+  <section class="row2">
+    <div class="card">
+      <h2>Live progress <span class="badge b-mute" id="liveBadge">idle</span>
+        <span class="right"><button id="openLive" disabled>Open folder</button></span></h2>
+      <div id="liveInfo" class="small muted">Nothing is downloading right now.</div>
+      <div class="bar" id="liveBarWrap" hidden><i id="liveBar"></i></div>
+      <pre id="liveLog" hidden></pre>
+    </div>
+    <div class="card">
+      <h2>Queue new downloads</h2>
+      <textarea id="newProfiles" placeholder="One profile per line — links, @handles or usernames"></textarea>
+      <div class="form-row">
+        <div><label class="small muted" for="maxPosts">Newest N posts (0 = all)</label><input id="maxPosts" type="number" min="0" value="0"></div>
+        <button class="primary" id="queueBtn">Queue on GitHub</button>
+      </div>
+      <div class="small muted" style="margin-top:8px">Each profile becomes one GitHub run; your PC downloads them one after another.</div>
+      <div id="queueMsg"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>GitHub runs <span class="badge b-mute" id="runsCount">0</span>
+      <span class="right"><button class="danger" id="cancelQueued">Cancel all queued</button></span></h2>
+    <table>
+      <thead><tr><th>Profile</th><th>Status</th><th>Queued</th><th class="num">Duration</th><th>Result</th><th></th></tr></thead>
+      <tbody id="runsBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Downloaded profiles <span class="badge b-mute" id="profCount">0</span>
+      <span class="right"><button id="openRoot">Open downloads folder</button></span></h2>
+    <table>
+      <thead><tr><th>Profile</th><th class="num">Videos</th><th>Folders</th><th class="num">Size</th><th>Posts dated</th><th class="num">Excel rows</th><th>Last saved</th><th></th></tr></thead>
+      <tbody id="profBody"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="row2">
+    <div class="card">
+      <h2>PC health</h2>
+      <dl class="kv" id="sysKv"></dl>
+      <div id="sysNote"></div>
+    </div>
+    <div class="card">
+      <h2>Setup</h2>
+      <dl class="kv" id="setupKv"></dl>
+      <div class="form-row"><button id="startRunner">Start runner</button></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const post = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-Dashboard':'1'}, body: JSON.stringify(body || {})}).then(r => r.json());
+let state = null, lastOk = 0;
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500); }
+function dur(s) { if (s == null) return '—'; const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}h ${m}m` : m ? `${m}m ${x}s` : `${x}s`; }
+function ago(iso) { if (!iso) return '—'; const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return `${Math.max(0,Math.round(s))}s ago`; if (s < 3600) return `${Math.round(s/60)}m ago`; if (s < 86400) return `${Math.round(s/3600)}h ago`; return new Date(iso).toLocaleDateString(); }
+function gb(mb) { return mb >= 1024 ? (mb/1024).toFixed(2) + ' GB' : Math.round(mb) + ' MB'; }
+function when(iso) { return iso ? new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : '—'; }
+
+function runBadge(r) {
+  if (r.status === 'in_progress') return '<span class="badge b-info">downloading</span>';
+  if (['queued','waiting','pending','requested'].includes(r.status)) return '<span class="badge b-mute">queued</span>';
+  return {success:'<span class="badge b-ok">done</span>', cancelled:'<span class="badge b-warn">cancelled</span>',
+          failure:'<span class="badge b-err">failed</span>', timed_out:'<span class="badge b-err">timed out</span>'}[r.conclusion]
+         || `<span class="badge b-mute">${esc(r.conclusion || r.status)}</span>`;
+}
+
+function render(d) {
+  state = d;
+  $('repoLink').href = `https://github.com/${d.repo}`;
+  $('actionsLink').href = `https://github.com/${d.repo}/actions`;
+
+  // runner
+  const rn = (d.runner.runners || [])[0];
+  const online = rn && rn.status === 'online';
+  $('tRunner').innerHTML = !rn ? '<span class="badge b-err">not registered</span>'
+    : online ? (rn.busy ? '<span class="badge b-info">busy</span>' : '<span class="badge b-ok">online</span>')
+    : '<span class="badge b-err">offline</span>';
+  $('tRunnerSub').textContent = d.runner.error ? 'GitHub unreachable' : (online ? (rn.busy ? 'Working on a job' : 'Waiting for jobs') : 'Start it to process the queue');
+  $('startRunner').disabled = online;
+
+  // runs
+  const runs = (d.runs.runs || []);
+  const queued = runs.filter(r => ['queued','waiting','pending','requested'].includes(r.status));
+  const active = runs.filter(r => r.status === 'in_progress');
+  const done = runs.filter(r => r.conclusion === 'success'), failed = runs.filter(r => ['failure','timed_out'].includes(r.conclusion));
+  $('tQueue').textContent = `${queued.length} waiting`;
+  $('tQueueSub').textContent = `${active.length} running · ${done.length} done · ${failed.length} failed (last 40 runs)`;
+  $('runsCount').textContent = runs.length;
+  $('cancelQueued').disabled = !queued.length;
+  $('runsBody').innerHTML = runs.length ? runs.map(r => `<tr>
+      <td><b>${esc(r.profile || '—')}</b></td><td>${runBadge(r)}</td><td class="muted">${when(r.created)}</td>
+      <td class="num">${dur(r.seconds)}</td><td class="small muted">${esc(r.result)}</td>
+      <td style="white-space:nowrap;text-align:right">${['queued','in_progress','waiting','pending'].includes(r.status) ? `<button class="danger" data-cancel="${r.id}">Cancel</button> ` : ''}<a class="link small" href="${esc(r.url)}" target="_blank" rel="noopener">log ↗</a></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">No runs yet.</td></tr>';
+
+  // live
+  const lv = d.live, cur = active[0];
+  const liveProfile = (lv && lv.profile) || (cur && cur.profile) || '';
+  if (lv && (cur || (Date.now() - new Date(lv.updated)) < 120000)) {
+    const prof = (d.profiles || []).find(p => p.name === liveProfile);
+    $('liveBadge').className = 'badge b-info'; $('liveBadge').textContent = 'downloading';
+    const vids = prof ? prof.videos : 0, rows = prof && prof.excel_rows != null ? prof.excel_rows : null;
+    $('tNow').textContent = '@' + liveProfile;
+    $('tNowSub').textContent = `${vids.toLocaleString()} videos on disk` + (lv.rate_per_min ? ` · ${lv.rate_per_min}/min` : '');
+    $('liveInfo').innerHTML = `<b>@${esc(liveProfile)}</b> — <b>${vids.toLocaleString()}</b> videos on disk (${prof ? gb(prof.mb) : '0 MB'})` +
+      (lv.posts_total ? ` · profile has <b>${lv.posts_total.toLocaleString()}</b> posts in total (photos + videos)` : '') +
+      (lv.rate_per_min ? ` · <b>${lv.rate_per_min}</b> videos/min` : '') +
+      (prof && prof.from ? ` · reached posts from <b>${prof.from}</b>` : '') +
+      (cur ? ` · running ${dur(cur.seconds)}` : '') + ` · last update ${ago(lv.updated)}`;
+    // Excel rows = video posts saved; compare with total posts for a rough upper-bound progress
+    $('liveBarWrap').hidden = !(lv.posts_total && rows != null);
+    if (lv.posts_total && rows != null) $('liveBar').style.width = Math.min(100, rows / lv.posts_total * 100) + '%';
+    $('liveLog').hidden = false; $('liveLog').textContent = lv.log.join('\n'); $('liveLog').scrollTop = 1e9;
+    $('openLive').disabled = !prof; $('openLive').dataset.name = liveProfile;
+  } else {
+    $('liveBadge').className = 'badge b-mute'; $('liveBadge').textContent = cur ? 'starting' : 'idle';
+    $('tNow').textContent = cur ? '@' + (cur.profile || '…') : 'Idle';
+    $('tNowSub').textContent = cur ? 'Starting up…' : (queued.length ? 'Waiting for runner' : 'Nothing queued');
+    $('liveInfo').textContent = cur ? 'Job is starting…' : 'Nothing is downloading right now.';
+    $('liveBarWrap').hidden = true; $('liveLog').hidden = true; $('openLive').disabled = true;
+  }
+
+  // profiles
+  const ps = d.profiles || [];
+  const totV = ps.reduce((a,p) => a + p.videos, 0), totMb = ps.reduce((a,p) => a + p.mb, 0);
+  $('tSaved').textContent = totV.toLocaleString() + ' videos';
+  $('tSavedSub').textContent = `${gb(totMb)} across ${ps.length} profile${ps.length === 1 ? '' : 's'}`;
+  $('profCount').textContent = ps.length;
+  $('profBody').innerHTML = ps.length ? ps.map(p => `<tr>
+      <td><b>${esc(p.name)}</b>${p.name === liveProfile && lv ? ' <span class="badge b-info">live</span>' : ''}</td>
+      <td class="num">${p.videos.toLocaleString()}</td>
+      <td class="chips">${Object.entries(p.by_type).map(([k,v]) => `<span>${esc(k)} ${v}</span>`).join('') || '<span>—</span>'}</td>
+      <td class="num">${gb(p.mb)}</td>
+      <td class="small">${p.from ? `${p.from} → ${p.to}` : '—'}</td>
+      <td class="num">${p.excel_rows ?? '—'}</td>
+      <td class="small muted">${ago(p.newest)}</td>
+      <td style="white-space:nowrap;text-align:right"><button data-open="${esc(p.name)}">Folder</button> ${p.excel_rows != null ? `<button data-excel="${esc(p.name)}">Excel</button>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty">Nothing downloaded yet.</td></tr>';
+
+  // system
+  const s = d.system || {};
+  const lowMem = s.commit_free != null && s.commit_free < 1.5;
+  const cDisk = (s.disks || []).find(x => x.drive === 'C:'), dDisk = (s.disks || []).find(x => x.drive === 'D:');
+  const lowC = cDisk && cDisk.free_gb < 10, pfOnC = (s.pagefile || '').toLowerCase().includes('c:');
+  $('tHealth').innerHTML = lowMem || (lowC && pfOnC) ? '<span class="badge b-warn">attention</span>' : '<span class="badge b-ok">good</span>';
+  $('tHealthSub').textContent = `Memory free ${s.commit_free ?? '?'} GB · D: ${dDisk ? dDisk.free_gb : '?'} GB free`;
+  $('sysKv').innerHTML = `
+    <dt>RAM free</dt><dd>${s.ram_free ?? '?'} of ${s.ram_total ?? '?'} GB</dd>
+    <dt>Memory free (RAM + paging file)</dt><dd>${lowMem ? '<span class="badge b-warn">' : ''}${s.commit_free ?? '?'} of ${s.commit_total ?? '?'} GB${lowMem ? '</span>' : ''}</dd>
+    <dt>Paging file</dt><dd>${esc(s.pagefile || '?')}</dd>
+    ${(s.disks || []).map(x => `<dt>Drive ${x.drive}</dt><dd>${x.free_gb} GB free of ${x.total_gb} GB</dd>`).join('')}`;
+  $('sysNote').innerHTML = (lowC && pfOnC)
+    ? `<div class="note" style="background:var(--warnbg);color:var(--warn)">Drive C has only ${cDisk.free_gb} GB free and holds the paging file, so the PC can run out of memory. Move the paging file to D (System Properties → Advanced → Virtual memory).</div>` : '';
+  $('setupKv').innerHTML = `
+    <dt>Runner on this PC</dt><dd>${d.runner_process ? '<span class="badge b-ok">running</span>' : '<span class="badge b-err">not running</span>'}${rn ? ` <span class="muted small">${esc(rn.name)}</span>` : ''}</dd>
+    <dt>Runner starts with Windows</dt><dd>${d.autostart.runner ? '<span class="badge b-ok">yes</span>' : '<span class="badge b-mute">no</span>'}</dd>
+    <dt>Dashboard starts with Windows</dt><dd>${d.autostart.dashboard ? '<span class="badge b-ok">yes</span>' : '<span class="badge b-mute">no</span>'}</dd>
+    <dt>Saves into</dt><dd class="small">${esc(d.download_root)}</dd>
+    <dt>Repository</dt><dd><a class="link" href="https://github.com/${esc(d.repo)}" target="_blank" rel="noopener">${esc(d.repo)}</a></dd>`;
+
+  $('updated').textContent = 'Updated ' + new Date(d.generated).toLocaleTimeString();
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/dash/summary');
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json()); lastOk = Date.now(); $('pulse').classList.remove('stale');
+  } catch (e) {
+    $('pulse').classList.add('stale'); $('updated').textContent = 'Dashboard server not responding';
+  }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cancel) { if (!confirm('Cancel this run?')) return; b.disabled = true; await post('/api/dash/cancel/' + b.dataset.cancel); toast('Cancel requested'); setTimeout(refresh, 1500); }
+  else if (b.dataset.open) post('/api/dash/open/' + encodeURIComponent(b.dataset.open));
+  else if (b.dataset.excel) location.href = '/api/dash/excel/' + encodeURIComponent(b.dataset.excel);
+  else if (b.id === 'openLive') post('/api/dash/open/' + encodeURIComponent(b.dataset.name));
+  else if (b.id === 'openRoot') post('/api/dash/open/_root');
+  else if (b.id === 'cancelQueued') { if (!confirm('Cancel every queued run? The one downloading now keeps going.')) return; const r = await post('/api/dash/cancel-queued'); toast(`Cancelled ${r.cancelled} queued run(s)`); setTimeout(refresh, 1500); }
+  else if (b.id === 'startRunner') { await post('/api/dash/start-runner'); toast('Starting runner… it shows online in ~30s'); setTimeout(refresh, 8000); }
+  else if (b.id === 'queueBtn') {
+    const text = $('newProfiles').value.trim(); if (!text) return;
+    b.disabled = true; b.textContent = 'Queuing…';
+    try {
+      const r = await post('/api/dash/dispatch', {profiles: text, max_posts: $('maxPosts').value});
+      $('queueMsg').innerHTML = (r.queued.length ? `<div class="note" style="background:var(--okbg);color:var(--ok)">Queued: ${r.queued.map(esc).join(', ')}</div>` : '') +
+        (r.errors.length ? `<div class="note" style="background:var(--errbg);color:var(--err)">${r.errors.map(esc).join('<br>')}</div>` : '');
+      if (r.queued.length) $('newProfiles').value = '';
+    } finally { b.disabled = false; b.textContent = 'Queue on GitHub'; setTimeout(refresh, 4000); }
+  }
+});
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

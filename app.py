@@ -11,10 +11,22 @@ import webbrowser
 
 from flask import Flask, abort, jsonify, render_template, request, send_file
 
+from dashboard import bp as dashboard_bp
 from downloader import Job, parse_username, run_job
 
 app = Flask(__name__)
+app.register_blueprint(dashboard_bp)
 JOBS: dict[str, Job] = {}
+
+
+@app.before_request
+def _local_only():
+    # Only answer this computer (blocks DNS-rebinding) and require a custom
+    # header on actions (blocks other web pages posting to us).
+    if (request.host or "").split(":")[0] not in ("127.0.0.1", "localhost"):
+        abort(403)
+    if request.method == "POST" and request.headers.get("X-Dashboard") != "1":
+        abort(403)
 
 
 @app.get("/")
@@ -79,7 +91,20 @@ def open_folder(job_id):
 
 
 if __name__ == "__main__":
+    import socket
+
     port = int(os.environ.get("PORT", 5000))
-    if not os.environ.get("NO_BROWSER"):
-        threading.Timer(1.2, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
-    app.run(host="127.0.0.1", port=port, debug=False)
+    no_browser = "--no-browser" in sys.argv or os.environ.get("NO_BROWSER")
+    page = "/dashboard" if "--dashboard" in sys.argv else "/"
+    url = f"http://127.0.0.1:{port}{page}"
+
+    with socket.socket() as s:
+        already_running = s.connect_ex(("127.0.0.1", port)) == 0
+    if already_running:  # server already up (e.g. auto-started): just show it
+        if not no_browser:
+            webbrowser.open(url)
+        sys.exit(0)
+
+    if not no_browser:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
