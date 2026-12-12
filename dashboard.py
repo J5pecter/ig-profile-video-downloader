@@ -145,7 +145,7 @@ def _profile_from_log(run_id: int) -> dict:
 
 
 def _runs_info():
-    data = _gh(f"/repos/{_repo()}/actions/workflows/{WORKFLOW}/runs?per_page=40")
+    data = _gh(f"/repos/{_repo()}/actions/workflows/{WORKFLOW}/runs?per_page=100")
     rmap = _load_runs_map()
     changed = False
     runs = []

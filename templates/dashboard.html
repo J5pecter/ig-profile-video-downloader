@@ -179,7 +179,7 @@ function render(d) {
   const active = runs.filter(r => r.status === 'in_progress');
   const done = runs.filter(r => r.conclusion === 'success'), failed = runs.filter(r => ['failure','timed_out'].includes(r.conclusion));
   $('tQueue').textContent = `${queued.length} waiting`;
-  $('tQueueSub').textContent = `${active.length} running · ${done.length} done · ${failed.length} failed (last 40 runs)`;
+  $('tQueueSub').textContent = `${active.length} running · ${done.length} done · ${failed.length} failed (last 100 runs)`;
   $('runsCount').textContent = runs.length;
   $('cancelQueued').disabled = !queued.length;
   $('runsBody').innerHTML = runs.length ? runs.map(r => `<tr>
